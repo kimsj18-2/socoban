@@ -1,0 +1,316 @@
+.game {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 12px 12px 18px;
+}
+
+/* ===== 상단 HUD ===== */
+.hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 2px 10px;
+}
+.hud-info {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+}
+.hud-info .stage {
+  font-size: 17px;
+  font-weight: 700;
+}
+.hud-info .moves {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.hud-info .apples {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.apple-count {
+  display: inline-block;
+  min-width: 12px;
+  color: #ff9b6b;
+  font-weight: 700;
+  animation: count-bump 0.35s ease;
+}
+@keyframes count-bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.55); color: #ffd36b; }
+  100% { transform: scale(1); }
+}
+.hud-actions {
+  display: flex;
+  gap: 4px;
+}
+.hud-actions .btn {
+  font-size: 20px;
+  padding: 6px 12px;
+  line-height: 1;
+}
+
+/* ===== 보드 ===== */
+.board-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  min-height: 0;
+}
+.board {
+  position: relative;
+  border-radius: 14px;
+  padding: 0;
+  background: var(--bg-0);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), inset 0 0 60px rgba(0, 0, 0, 0.6);
+}
+
+/* 모든 타일/엔티티는 좌상단 기준 transform 으로 배치 */
+.tile,
+.entity {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--cell);
+  height: var(--cell);
+}
+
+/* 바닥: 동굴 흙바닥 느낌 */
+.tile.floor {
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.025), transparent 60%),
+    linear-gradient(160deg, var(--floor-2), var(--floor));
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+/* 벽: 동굴 바위 */
+.tile.wall {
+  background:
+    radial-gradient(circle at 35% 30%, var(--stone-light), var(--stone) 70%);
+  box-shadow:
+    inset 0 2px 2px rgba(255, 255, 255, 0.08),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.5),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.3);
+  border-radius: 5px;
+}
+
+/* 목표 지점: 빛나는 룬 */
+.tile.goal {
+  z-index: 1;
+}
+.goal-dot {
+  position: absolute;
+  inset: 50%;
+  width: 32%;
+  height: 32%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--goal);
+  box-shadow: 0 0 12px var(--goal-glow), 0 0 24px var(--goal-glow);
+  animation: pulse 1.8s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 0.55; transform: translate(-50%, -50%) scale(0.85); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); }
+}
+
+/* ===== 엔티티 공통: 부드러운 이동 애니메이션 핵심 ===== */
+.entity {
+  /* 위치(transform) 변화에 트랜지션을 걸어 칸 사이를 부드럽게 이동 */
+  transition: transform 0.13s cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: transform;
+  z-index: 2;
+}
+
+/* 박스: 나무 상자
+   상자 그림은 ::after 를 셀(=부모 .entity) 내부에 절대배치해서 그린다.
+   퍼센트 padding/margin 은 '보드 전체 너비' 기준으로 계산돼 셀이 작을 때
+   상자가 점처럼 작아지므로, inset(%) 으로 셀 크기에 정확히 비례시킨다. */
+.box::after {
+  content: "";
+  position: absolute;
+  inset: 13%;
+  border-radius: 14%;
+  box-shadow:
+    inset 0 0 0 3px rgba(0, 0, 0, 0.18),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.3),
+    0 4px 8px rgba(0, 0, 0, 0.4);
+  background-image:
+    linear-gradient(160deg, var(--box-top), var(--box)),
+    linear-gradient(45deg, transparent 47%, rgba(0, 0, 0, 0.18) 48% 52%, transparent 53%),
+    linear-gradient(-45deg, transparent 47%, rgba(0, 0, 0, 0.18) 48% 52%, transparent 53%);
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+/* 목표 위 박스: 초록빛으로 변하며 살짝 강조 */
+.box.on-goal::after {
+  background-image:
+    linear-gradient(160deg, var(--box-done-top), var(--box-done)),
+    linear-gradient(45deg, transparent 47%, rgba(0, 0, 0, 0.15) 48% 52%, transparent 53%),
+    linear-gradient(-45deg, transparent 47%, rgba(0, 0, 0, 0.15) 48% 52%, transparent 53%);
+  box-shadow:
+    inset 0 0 0 3px rgba(0, 0, 0, 0.15),
+    0 0 14px rgba(111, 207, 151, 0.55);
+}
+
+/* 사과: 바닥에 떨어진 수집 아이템 (밟으면 +1) */
+.apple {
+  z-index: 2;
+  pointer-events: none;
+}
+/* 사과 몸통 */
+.apple::after {
+  content: "";
+  position: absolute;
+  inset: 28%;
+  border-radius: 50% 50% 50% 50% / 46% 46% 54% 54%;
+  background: radial-gradient(circle at 35% 28%, #ff9b9b, #e23b3b 58%, #9e1b1b 100%);
+  box-shadow:
+    inset 0 -4px 7px rgba(0, 0, 0, 0.35),
+    inset 3px 2px 6px rgba(255, 255, 255, 0.25),
+    0 4px 8px rgba(0, 0, 0, 0.45),
+    0 0 12px rgba(226, 59, 59, 0.45);
+  animation: apple-pop 0.34s cubic-bezier(0.18, 1.4, 0.42, 1);
+}
+/* 사과 꼭지(잎) */
+.apple::before {
+  content: "";
+  position: absolute;
+  top: 18%;
+  left: 53%;
+  width: 18%;
+  height: 13%;
+  background: linear-gradient(120deg, #7bd66a, #3f9b35);
+  border-radius: 0 80% 0 80%;
+  transform: rotate(-18deg);
+  z-index: 1;
+  animation: apple-leaf 0.34s ease;
+}
+@keyframes apple-pop {
+  0% { transform: translateY(-160%) scale(0.5); opacity: 0; }
+  60% { transform: translateY(0) scale(1.12); opacity: 1; }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes apple-leaf {
+  0%, 45% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+/* 플레이어: 빛나는 탐험가 구슬 */
+.player {
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.player-face {
+  width: 70%;
+  height: 70%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #d4ecff, var(--player) 60%, #2f86c9 100%);
+  box-shadow: 0 0 14px rgba(107, 197, 255, 0.7), inset 0 -3px 6px rgba(0, 0, 0, 0.25);
+  position: relative;
+  transition: transform 0.12s ease;
+}
+/* 바라보는 방향으로 살짝 눌리는 표현 */
+.face-up .player-face { transform: translateY(-6%) scaleY(1.08); }
+.face-down .player-face { transform: translateY(6%) scaleY(1.08); }
+.face-left .player-face { transform: translateX(-6%) scaleX(1.08); }
+.face-right .player-face { transform: translateX(6%) scaleX(1.08); }
+
+/* ===== 클리어 오버레이 ===== */
+.clear-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 10, 18, 0.78);
+  backdrop-filter: blur(3px);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  animation: fade 0.25s ease;
+}
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.clear-card {
+  text-align: center;
+  padding: 24px;
+  animation: pop 0.3s cubic-bezier(0.2, 1.3, 0.5, 1);
+}
+@keyframes pop {
+  from { transform: scale(0.8); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.clear-title {
+  font-size: 26px;
+  font-weight: 800;
+}
+.clear-sub {
+  margin-top: 6px;
+  color: var(--text-dim);
+}
+.clear-buttons {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 200px;
+}
+
+/* ===== 방향 패드 (모바일) ===== */
+.dpad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-top: 14px;
+}
+.dpad-mid {
+  display: flex;
+  gap: 64px;
+}
+.dbtn {
+  width: 60px;
+  height: 52px;
+  border-radius: 14px;
+  border: 1px solid var(--stone-light);
+  background: linear-gradient(180deg, var(--bg-1), #100e18);
+  color: var(--text);
+  font-size: 18px;
+  transition: transform 0.08s ease, background 0.15s ease;
+}
+.dbtn:active {
+  transform: scale(0.9);
+  background: var(--accent);
+}
+
+/* 데스크톱에선 방향 패드 숨김 (키보드 사용) */
+@media (hover: hover) and (pointer: fine) {
+  .dpad {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entity {
+    transition: none;
+  }
+  .goal-dot,
+  .apple::after,
+  .apple::before,
+  .apple-count {
+    animation: none;
+  }
+}
